@@ -1,5 +1,7 @@
 # Shop API — Task 5 (Full Backend System with Roles & Deployment)
 
+> 🌐 **Language / Dil:** [English](#shop-api--task-5-full-backend-system-with-roles--deployment) | [Azərbaycan dili](#azərbaycan-dili)
+
 Mini e-commerce backend built with **ASP.NET Core (.NET 10)**, **PostgreSQL + EF Core**, **JWT**, **BCrypt** and **FluentValidation**.
 
 ## Task requirements → implementation
@@ -92,4 +94,75 @@ Migrations: `dotnet tool restore && dotnet ef migrations add <Name> --project sr
 
 **Railway**: create a project from the repo (Dockerfile detected), add a PostgreSQL plugin, then set `DATABASE_URL=${{Postgres.DATABASE_URL}}`, `Jwt__SecretKey`, `Admin__Email`, `Admin__Password`, `AUTO_MIGRATE=true`, `SEED_DATA=true`.
 
-Live URL: _add here after deployment_
+## Live Demo
+
+- **API Docs (Scalar):** https://shop-api-ih4k.onrender.com/scalar/v1
+- **Swagger UI:** https://shop-api-ih4k.onrender.com/swagger
+- **Health Check:** https://shop-api-ih4k.onrender.com/health
+- **Demo Admin:** `testadmin@example.com` / `!Admintest55` *(free tier spins down after 15 min of inactivity; first request may take ~30–60s)*
+
+---
+
+## Azərbaycan dili
+
+**ASP.NET Core (.NET 10)**, **PostgreSQL + EF Core**, **JWT**, **BCrypt** və **FluentValidation** ilə hazırlanmış mini e-ticarət (e-commerce) backend sistemi.
+
+### Tapşırıq tələbləri → tətbiq
+
+| Tələb | Harada tətbiq olunub |
+|---|---|
+| Tam backend sistemi (mini e-ticarət) | İstifadəçilər (`Users`), Kateqoriyalar (`Categories`), Məhsullar (`Products`), Sifarişlər (`Orders` + `OrderItems`) |
+| Rol əsaslı giriş nəzarəti (`Admin` vs `User`) | JWT `role` claim-i, `AdminOnly` policy, sifarişlərdə sahiblik yoxlaması |
+| Siyahı endpoint-lərində səhifələmə və filtrləmə | `GET /api/products`, `/api/orders`, `/api/users` |
+| Canlı serverə deploy | `Dockerfile` + `render.yaml` (Render), Railway-də də işləyir |
+| JWT, verilənlər bazası | JWT Bearer autentifikasiya, PostgreSQL |
+
+### Rollar
+
+| Əməliyyat | Qonaq (Token-sız) | User | Admin |
+|---|:-:|:-:|:-:|
+| Qeydiyyat / Giriş | ✅ | ✅ | ✅ |
+| Məhsullara və kateqoriyalara baxmaq | ✅ (yalnız aktiv) | ✅ (yalnız aktiv) | ✅ (passivlər daxil) |
+| Məhsul və kateqoriya yaratmaq / yeniləmək / silmək | ❌ 401 | ❌ 403 | ✅ |
+| Sifariş vermək, **öz** sifarişlərinə baxmaq / ləğv etmək (yalnız `Pending`) | ❌ 401 | ✅ | ✅ |
+| **Bütün** sifarişlərə baxmaq, statusunu dəyişmək, istənilən sifarişi ləğv etmək | ❌ | ❌ 403 | ✅ |
+| İstifadəçiləri siyahılamaq, rol dəyişmək | ❌ | ❌ 403 | ✅ |
+
+Qeydiyyat zamanı həmişə `User` rolu verilir. İlk admin tətbiq işə düşərkən `Admin__Email` / `Admin__Password` ətraf mühit dəyişənlərindən yaradılır; adminlər digər istifadəçilərin rolunu `PATCH /api/users/{id}/role` vasitəsilə dəyişə bilər.
+
+### Siyahı sorğu parametrləri (Pagination & Filtering)
+
+Bütün siyahılarda: `page` (varsayılan `1`), `pageSize` (`1–100`, varsayılan `10`). Cavab formatı: `{ items, page, pageSize, totalCount, totalPages, hasNext, hasPrevious }`.
+
+- **Məhsullar (`GET /api/products`)**: `search`, `categoryId`, `minPrice`, `maxPrice`, `inStock`, `sortBy` (`name|price|createdAt`), `sortDir` (`asc|desc`)
+- **Sifarişlər (`GET /api/orders`)**: `status`, `from`, `to`, `minTotal`, `sortDir` və adminlər üçün `userId`
+- **İstifadəçilər (`GET /api/users`, admin)**: `search`, `role`
+
+### Biznes qaydaları
+- Sifariş yaradılarkən hər bir məhsul yoxlanılır, stokdan çıxılır və məhsulun adı/qiyməti sifarişə qeyd olunur. Stok sahəsində EF Core concurrency token istifadə olunduğu üçün paralel sifarişlərdə artıq satış (oversell) baş vermir (toqquşmada `409`).
+- Sifariş status axını: `Pending → Paid → Shipped → Delivered`; `Pending/Paid → Cancelled` (stok geri qaytarılır). Yanlış status keçidləri `409` qaytarır.
+- Sifarişlərdə iştirak edən məhsul silindikdə tarixçəni qorumaq üçün verilənlər bazasından silinmir, `isActive = false` edilir.
+- Xətalar RFC 7807 `ProblemDetails` formatında qaytarılır (`400`, `401`, `403`, `404`, `409`, `500`).
+
+### Lokal işə salmaq
+
+Tələblər: .NET 10 SDK və PostgreSQL (və ya Docker).
+
+```bash
+# Variant A: Docker (API http://localhost:5083 ünvanında işləyir)
+docker compose up --build
+
+# Variant B: dotnet
+docker compose up -d postgres
+cd src/ShopApi
+dotnet run          # Development: avtomatik migration, demo kataloq və admin@shop.local / Admin12345 yaradır
+```
+
+Sənədlər: `http://localhost:5083/scalar/v1`. Testlər: `dotnet test` (in-memory DB, 6 inteqrasiya testi).
+
+### Canlı Demo
+
+- **API Sənədləri (Scalar):** https://shop-api-ih4k.onrender.com/scalar/v1
+- **Swagger UI:** https://shop-api-ih4k.onrender.com/swagger
+- **Health Check:** https://shop-api-ih4k.onrender.com/health
+- **Demo Admin:** `testadmin@example.com` / `!Admintest55` *(pulsuz planda 15 dəqiqə istifadə olunmadıqda servis yuxu rejiminə keçir; ilk sorğu ~30–60 saniyə çəkə bilər)*
