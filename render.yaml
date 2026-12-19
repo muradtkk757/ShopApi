@@ -1,0 +1,29 @@
+services:
+  - type: web
+    name: shop-api
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    autoDeployTrigger: commit
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: shop-db
+          property: connectionString
+      - key: Jwt__SecretKey
+        generateValue: true
+      - key: Admin__Email
+        sync: false
+      - key: Admin__Password
+        sync: false
+      - key: AUTO_MIGRATE
+        value: "true"
+      - key: SEED_DATA
+        value: "true"
+      - key: ASPNETCORE_ENVIRONMENT
+        value: Production
+
+databases:
+  - name: shop-db
+    plan: free
+    databaseName: shop_api

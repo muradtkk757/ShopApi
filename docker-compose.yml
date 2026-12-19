@@ -1,0 +1,39 @@
+services:
+  postgres:
+    image: postgres:18-alpine
+    container_name: shopapi-postgres
+    environment:
+      POSTGRES_DB: shop_api
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d shop_api"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: shopapi-web
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "5083:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      AUTO_MIGRATE: "true"
+      SEED_DATA: "true"
+      ConnectionStrings__DefaultConnection: Host=postgres;Port=5432;Database=shop_api;Username=postgres;Password=${POSTGRES_PASSWORD:-postgres}
+      Jwt__SecretKey: ${JWT_SECRET_KEY:-local-docker-secret-key-change-me-0123456789}
+      Admin__Email: ${ADMIN_EMAIL:-admin@shop.local}
+      Admin__Password: ${ADMIN_PASSWORD:-Admin12345}
+
+volumes:
+  postgres_data:
